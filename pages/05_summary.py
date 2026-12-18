@@ -9,9 +9,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 from voc import storage
 from voc.filters import apply_filters, render_filters
+from voc.llm import render_api_key_sidebar
 from voc.summary import metrics, generate
 
 st.title('Executive Summary')
+render_api_key_sidebar()
 df = st.session_state.get('filtered_feedback')
 if df is None:
     stored_df = storage.get_analysed_df()

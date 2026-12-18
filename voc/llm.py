@@ -24,9 +24,19 @@ _SECRET_KEYS = (
 
 
 def _sync_streamlit_secrets() -> None:
-    """Expose Streamlit Cloud secrets to os.environ when running inside Streamlit."""
+    """Expose Streamlit Secrets and optional session API key to os.environ."""
     try:
         import streamlit as st
+
+        session_key = str(st.session_state.get("session_api_key", "")).strip()
+        session_provider = str(st.session_state.get("session_llm_provider", "")).strip().lower()
+        session_model = str(st.session_state.get("session_llm_model", "")).strip()
+        if session_key and session_provider in ("gemini", "openai"):
+            os.environ["LLM_PROVIDER"] = session_provider
+            target_key_var = "GEMINI_API_KEY" if session_provider == "gemini" else "OPENAI_API_KEY"
+            os.environ[target_key_var] = session_key
+            if session_model:
+                os.environ["LLM_MODEL"] = session_model
 
         secrets_obj = st.secrets
         for key in _SECRET_KEYS:
@@ -46,6 +56,41 @@ def _sync_streamlit_secrets() -> None:
                             os.environ[key] = str(val).strip()
     except Exception:
         pass
+
+
+def render_api_key_sidebar() -> None:
+    """Show AI provider status in the sidebar, with a session-only key fallback."""
+    import streamlit as st
+
+    provider, key, model = settings()
+    with st.sidebar:
+        if key:
+            st.success(f"AI configured: `{provider}:{model}`")
+            return
+
+        st.warning(
+            "No API key found in Streamlit Secrets or `.env`. "
+            "Add `GEMINI_API_KEY` in Streamlit Cloud **Settings → Secrets**, "
+            "or paste one below for this session."
+        )
+        chosen_provider = st.selectbox(
+            "Provider (session)",
+            options=["gemini", "openai"],
+            index=0,
+            key="session_llm_provider",
+        )
+        default_model = "gemini-2.5-flash" if chosen_provider == "gemini" else "gpt-4.1-mini"
+        st.text_input(
+            "API Key (session only)",
+            type="password",
+            key="session_api_key",
+            placeholder="Paste GEMINI_API_KEY or OPENAI_API_KEY",
+        )
+        st.text_input(
+            "Model (optional)",
+            key="session_llm_model",
+            placeholder=default_model,
+        )
 
 
 class LLMError(Exception):

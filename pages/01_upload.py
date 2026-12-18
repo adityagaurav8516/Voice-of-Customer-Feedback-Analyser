@@ -4,10 +4,11 @@ from contextlib import closing
 import streamlit as st
 
 from voc import classify, storage
-from voc.llm import call_llm, model_name
+from voc.llm import call_llm, model_name, render_api_key_sidebar
 
 st.title("Upload & Analyse")
 st.caption("Upload the feedback CSV, then let the AI tag every comment with a sentiment and a theme.")
+render_api_key_sidebar()
 
 with closing(storage.get_conn()) as conn:
     # ---------- 1. upload ----------
