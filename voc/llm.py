@@ -28,11 +28,22 @@ def _sync_streamlit_secrets() -> None:
     try:
         import streamlit as st
 
+        secrets_obj = st.secrets
         for key in _SECRET_KEYS:
-            if not os.getenv(key) and key in st.secrets:
-                val = st.secrets[key]
-                if val is not None:
-                    os.environ[key] = str(val)
+            if not os.getenv(key) and key in secrets_obj:
+                val = secrets_obj[key]
+                if val is not None and str(val).strip():
+                    os.environ[key] = str(val).strip()
+
+        # Also support keys nested under a section like [default] or [api].
+        for section_key in list(secrets_obj):
+            section = secrets_obj[section_key]
+            if hasattr(section, "items"):
+                for key in _SECRET_KEYS:
+                    if not os.getenv(key) and key in section:
+                        val = section[key]
+                        if val is not None and str(val).strip():
+                            os.environ[key] = str(val).strip()
     except Exception:
         pass
 
@@ -55,10 +66,25 @@ class LLMBadOutput(LLMError):
 
 def settings():
     _sync_streamlit_secrets()
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
+    explicit_provider = os.getenv("LLM_PROVIDER", "").strip().lower()
+    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+
+    if explicit_provider:
+        provider = explicit_provider
+    elif openai_key:
+        provider = "openai"
+    elif gemini_key:
+        provider = "gemini"
+    else:
+        provider = "openai"
+
     if provider == "gemini":
-        return provider, os.getenv("GEMINI_API_KEY", ""), os.getenv("LLM_MODEL", "gemini-2.5-flash")
-    return "openai", os.getenv("OPENAI_API_KEY", ""), os.getenv("LLM_MODEL", "gpt-4.1-mini")
+        model = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL") or "gemini-2.5-flash").strip()
+        return provider, gemini_key, model
+
+    model = (os.getenv("OPENAI_MODEL") or os.getenv("LLM_MODEL") or "gpt-4.1-mini").strip()
+    return "openai", openai_key, model
 
 
 def model_name():
@@ -70,7 +96,9 @@ def call_llm(prompt):
     provider, key, model = settings()
     if not key:
         name = "GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY"
-        raise LLMError(f"{name} is not set. Add it to your .env file and restart the app.")
+        raise LLMError(
+            f"{name} is not set. Add it to your .env file or Streamlit Secrets and restart the app."
+        )
     if provider == "gemini":
         return _call_gemini(prompt, key, model)
     return _call_openai(prompt, key, model)

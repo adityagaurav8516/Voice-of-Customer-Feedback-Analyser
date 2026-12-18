@@ -18,18 +18,20 @@ def ask(metrics):
         _sync_streamlit_secrets()
     except Exception:
         pass
-    provider = (os.getenv('LLM_PROVIDER') or ('openai' if os.getenv('OPENAI_API_KEY') else 'gemini')).strip().lower()
+    provider = (
+        os.getenv('LLM_PROVIDER', '').strip().lower()
+        or ('openai' if os.getenv('OPENAI_API_KEY', '').strip() else 'gemini')
+    )
     if provider == 'openai':
         url = 'https://api.openai.com/v1/chat/completions'
-        key = os.getenv('OPENAI_API_KEY')
-        model = os.getenv('OPENAI_MODEL')
+        key = os.getenv('OPENAI_API_KEY', '').strip()
+        model = (os.getenv('OPENAI_MODEL') or os.getenv('LLM_MODEL') or 'gpt-4.1-mini').strip()
     elif provider == 'gemini':
         url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-        key = os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY')
-        model = os.getenv('GEMINI_MODEL')
+        key = (os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY') or '').strip()
+        model = (os.getenv('GEMINI_MODEL') or os.getenv('LLM_MODEL') or 'gemini-2.5-flash').strip()
     else:
         raise ValueError('LLM_PROVIDER must be openai or gemini.')
-    model = model or os.getenv('LLM_MODEL')
     if not key or not model:
         raise ValueError('Check the provider API key and LLM_MODEL in your environment.')
     prompt = (ROOT/'prompts'/'summary.txt').read_text(encoding='utf-8')

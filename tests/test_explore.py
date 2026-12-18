@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 from streamlit.testing.v1 import AppTest
+
+from voc import storage
 
 from voc.explore import (
     MISMATCH_HIGH_RATING_MIXED,
@@ -192,26 +195,27 @@ def test_widget_state_sync_helpers() -> None:
     assert state["dr"] == (date(2026, 9, 1), date(2026, 11, 30))
 
 
-def test_streamlit_pages_render_and_handle_source_switch_and_drilldown() -> None:
+def test_streamlit_pages_render_and_handle_source_switch_and_drilldown(tmp_path: Path) -> None:
     repo_root = Path(__file__).resolve().parent.parent
-    themes_app = AppTest.from_file(repo_root / "pages" / "03_themes.py").run(timeout=10)
-    assert not themes_app.exception
-    themes_app.sidebar.radio(key="themes_data_source").set_value("raw").run(timeout=10)
-    assert not themes_app.exception
+    with patch.object(storage, "DB_PATH", tmp_path / "empty.db"):
+        themes_app = AppTest.from_file(repo_root / "pages" / "03_themes.py").run(timeout=10)
+        assert not themes_app.exception
+        themes_app.sidebar.radio(key="themes_data_source").set_value("raw").run(timeout=10)
+        assert not themes_app.exception
 
-    explorer_app = AppTest.from_file(repo_root / "pages" / "04_explorer.py")
-    explorer_app.session_state["explorer_theme"] = "App Experience"
-    explorer_app.run(timeout=10)
-    assert not explorer_app.exception
-    assert explorer_app.sidebar.multiselect(key="exp_themes").value == ["App Experience"]
+        explorer_app = AppTest.from_file(repo_root / "pages" / "04_explorer.py")
+        explorer_app.session_state["explorer_theme"] = "App Experience"
+        explorer_app.run(timeout=10)
+        assert not explorer_app.exception
+        assert explorer_app.sidebar.multiselect(key="exp_themes").value == ["App Experience"]
 
-    # Second drill-down to another theme should override previous exp_themes cleanly.
-    explorer_app.session_state["explorer_theme"] = "Delivery & Rider"
-    explorer_app.run(timeout=10)
-    assert not explorer_app.exception
-    assert explorer_app.sidebar.multiselect(key="exp_themes").value == ["Delivery & Rider"]
+        # Second drill-down to another theme should override previous exp_themes cleanly.
+        explorer_app.session_state["explorer_theme"] = "Delivery & Rider"
+        explorer_app.run(timeout=10)
+        assert not explorer_app.exception
+        assert explorer_app.sidebar.multiselect(key="exp_themes").value == ["Delivery & Rider"]
 
-    # Switching from labelled (8 themes) to raw (only Other) should not raise.
-    explorer_app.sidebar.radio(key="explorer_data_source").set_value("raw").run(timeout=10)
-    assert not explorer_app.exception
+        # Switching from labelled (8 themes) to raw (only Other) should not raise.
+        explorer_app.sidebar.radio(key="explorer_data_source").set_value("raw").run(timeout=10)
+        assert not explorer_app.exception
 

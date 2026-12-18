@@ -145,3 +145,47 @@ def test_all_six_streamlit_pages_render_without_exceptions(tmp_path: Path) -> No
         ):
             at = AppTest.from_file(repo_root / rel).run(timeout=10)
             assert not at.exception, f"{rel} raised: {at.exception}"
+
+
+def test_llm_settings_autodetects_gemini_and_reads_secrets() -> None:
+    """voc.llm.settings should auto-detect Gemini when only GEMINI_API_KEY is configured."""
+    import os
+    import streamlit as st
+    from voc import llm
+
+    clean_env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in {
+            "LLM_PROVIDER",
+            "OPENAI_API_KEY",
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "LLM_MODEL",
+            "OPENAI_MODEL",
+            "GEMINI_MODEL",
+        }
+    }
+    clean_env["GEMINI_API_KEY"] = "test-gemini-key"
+    clean_env["GEMINI_MODEL"] = "gemini-2.5-flash"
+
+    with patch.dict(os.environ, clean_env, clear=True), patch.object(
+        llm, "_sync_streamlit_secrets"
+    ):
+        provider, key, model = llm.settings()
+        assert provider == "gemini"
+        assert key == "test-gemini-key"
+        assert model == "gemini-2.5-flash"
+
+    # Also test Streamlit secrets fallback when os.environ has no keys.
+    secret_env = {k: v for k, v in clean_env.items() if k not in {"GEMINI_API_KEY", "GEMINI_MODEL"}}
+    fake_secrets = {"GEMINI_API_KEY": "secret-gemini-key"}
+    with patch.dict(os.environ, secret_env, clear=True), patch.object(
+        st, "secrets", fake_secrets
+    ):
+        provider, key, model = llm.settings()
+        assert provider == "gemini"
+        assert key == "secret-gemini-key"
+        assert model == "gemini-2.5-flash"
+
