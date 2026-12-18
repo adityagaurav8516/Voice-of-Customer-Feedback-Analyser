@@ -12,6 +12,29 @@ from dotenv import load_dotenv
 load_dotenv()
 
 TIMEOUT_SECONDS = 60
+_SECRET_KEYS = (
+    "LLM_PROVIDER",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "LLM_MODEL",
+    "OPENAI_MODEL",
+    "GEMINI_MODEL",
+)
+
+
+def _sync_streamlit_secrets() -> None:
+    """Expose Streamlit Cloud secrets to os.environ when running inside Streamlit."""
+    try:
+        import streamlit as st
+
+        for key in _SECRET_KEYS:
+            if not os.getenv(key) and key in st.secrets:
+                val = st.secrets[key]
+                if val is not None:
+                    os.environ[key] = str(val)
+    except Exception:
+        pass
 
 
 class LLMError(Exception):
@@ -31,6 +54,7 @@ class LLMBadOutput(LLMError):
 
 
 def settings():
+    _sync_streamlit_secrets()
     provider = os.getenv("LLM_PROVIDER", "openai").lower()
     if provider == "gemini":
         return provider, os.getenv("GEMINI_API_KEY", ""), os.getenv("LLM_MODEL", "gemini-2.5-flash")

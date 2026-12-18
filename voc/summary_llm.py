@@ -12,6 +12,12 @@ except ImportError:
     pass  # OS environment variables also work.
 
 def ask(metrics):
+    try:
+        from voc.llm import _sync_streamlit_secrets
+
+        _sync_streamlit_secrets()
+    except Exception:
+        pass
     provider = (os.getenv('LLM_PROVIDER') or ('openai' if os.getenv('OPENAI_API_KEY') else 'gemini')).strip().lower()
     if provider == 'openai':
         url = 'https://api.openai.com/v1/chat/completions'
