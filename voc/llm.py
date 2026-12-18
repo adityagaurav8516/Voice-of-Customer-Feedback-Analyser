@@ -1,1 +1,105 @@
-"""LLM client wrapper, Pydantic validation, retries, and guardrails (Member 4)."""
+"""LLM client. Works with OpenAI or Gemini, chosen in .env (LLM_PROVIDER=openai|gemini).
+
+Everyone calls ONE function:   call_llm(prompt) -> str (JSON text)
+Every failure becomes one of OUR error types, each with a message the page can show:
+  LLMRateLimit, LLMTimeout, LLMError (auth, bad model, network...)
+LLMBadOutput is raised by whoever checks the answer (e.g. classify.py).
+"""
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+TIMEOUT_SECONDS = 60
+
+
+class LLMError(Exception):
+    """An LLM call failed. str(e) is a message safe to show to the user."""
+
+
+class LLMRateLimit(LLMError):
+    pass
+
+
+class LLMTimeout(LLMError):
+    pass
+
+
+class LLMBadOutput(LLMError):
+    pass
+
+
+def settings():
+    provider = os.getenv("LLM_PROVIDER", "openai").lower()
+    if provider == "gemini":
+        return provider, os.getenv("GEMINI_API_KEY", ""), os.getenv("LLM_MODEL", "gemini-2.5-flash")
+    return "openai", os.getenv("OPENAI_API_KEY", ""), os.getenv("LLM_MODEL", "gpt-4.1-mini")
+
+
+def model_name():
+    provider, _, model = settings()
+    return f"{provider}:{model}"
+
+
+def call_llm(prompt):
+    provider, key, model = settings()
+    if not key:
+        name = "GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY"
+        raise LLMError(f"{name} is not set. Add it to your .env file and restart the app.")
+    if provider == "gemini":
+        return _call_gemini(prompt, key, model)
+    return _call_openai(prompt, key, model)
+
+
+def _call_openai(prompt, key, model):
+    import openai
+
+    client = openai.OpenAI(api_key=key, timeout=TIMEOUT_SECONDS, max_retries=0,
+                           default_headers={"Accept-Encoding": "gzip"})
+    try:
+        resp = client.chat.completions.create(
+            model=model,
+            temperature=0,
+            response_format={"type": "json_object"},
+            messages=[{"role": "user", "content": prompt}],
+        )
+        return resp.choices[0].message.content
+    except openai.RateLimitError:
+        raise LLMRateLimit("OpenAI rate limit reached. Wait a minute and run again.")
+    except openai.APITimeoutError:
+        raise LLMTimeout(f"OpenAI did not answer within {TIMEOUT_SECONDS}s.")
+    except openai.AuthenticationError:
+        raise LLMError("OpenAI rejected the API key. Check OPENAI_API_KEY.")
+    except openai.NotFoundError:
+        raise LLMError(f"Model '{model}' not found. Check LLM_MODEL.")
+    except openai.APIConnectionError:
+        raise LLMError("Could not reach OpenAI. Check your internet connection.")
+    except openai.APIStatusError as e:
+        raise LLMError(f"OpenAI error {e.status_code}.")
+    except Exception as e:
+        # anything unexpected (library/version problems etc.) -> message, never a crash
+        raise LLMError(f"Unexpected error calling OpenAI ({type(e).__name__}: {e}).")
+
+
+def _call_gemini(prompt, key, model):
+    from google import genai
+    from google.genai import errors, types
+
+    client = genai.Client(api_key=key,
+                          http_options=types.HttpOptions(timeout=TIMEOUT_SECONDS * 1000))
+    config = types.GenerateContentConfig(temperature=0, response_mime_type="application/json")
+    try:
+        return client.models.generate_content(model=model, contents=prompt, config=config).text
+    except errors.APIError as e:
+        if e.code == 429:
+            raise LLMRateLimit("Gemini rate limit reached (free tier). Wait a minute and run again.")
+        if e.code in (401, 403):
+            raise LLMError("Gemini rejected the API key. Check GEMINI_API_KEY.")
+        if e.code == 404:
+            raise LLMError(f"Model '{model}' not found. Check LLM_MODEL.")
+        raise LLMError(f"Gemini error {e.code}.")
+    except Exception as e:
+        if "timeout" in type(e).__name__.lower():
+            raise LLMTimeout(f"Gemini did not answer within {TIMEOUT_SECONDS}s.")
+        raise LLMError(f"Could not reach Gemini ({type(e).__name__}).")
