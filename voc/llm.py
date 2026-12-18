@@ -79,7 +79,7 @@ def render_api_key_sidebar() -> None:
             index=0,
             key="session_llm_provider",
         )
-        default_model = "gemini-2.5-flash" if chosen_provider == "gemini" else "gpt-4.1-mini"
+        default_model = "gemini-3.5-flash-lite" if chosen_provider == "gemini" else "gpt-4.1-mini"
         st.text_input(
             "API Key (session only)",
             type="password",
@@ -125,7 +125,9 @@ def settings():
         provider = "openai"
 
     if provider == "gemini":
-        model = (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL") or "gemini-2.5-flash").strip()
+        model = (
+            os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL") or "gemini-3.5-flash-lite"
+        ).strip()
         return provider, gemini_key, model
 
     model = (os.getenv("OPENAI_MODEL") or os.getenv("LLM_MODEL") or "gpt-4.1-mini").strip()
@@ -189,6 +191,13 @@ def _call_gemini(prompt, key, model):
     try:
         return client.models.generate_content(model=model, contents=prompt, config=config).text
     except errors.APIError as e:
+        if e.code == 404 and model == "gemini-2.5-flash":
+            try:
+                return client.models.generate_content(
+                    model="gemini-3.5-flash-lite", contents=prompt, config=config
+                ).text
+            except errors.APIError as fallback_err:
+                e = fallback_err
         if e.code == 429:
             raise LLMRateLimit("Gemini rate limit reached (free tier). Wait a minute and run again.")
         if e.code in (401, 403):

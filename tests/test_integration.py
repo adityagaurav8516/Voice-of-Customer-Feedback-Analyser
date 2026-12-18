@@ -168,7 +168,7 @@ def test_llm_settings_autodetects_gemini_and_reads_secrets() -> None:
         }
     }
     clean_env["GEMINI_API_KEY"] = "test-gemini-key"
-    clean_env["GEMINI_MODEL"] = "gemini-2.5-flash"
+    clean_env["GEMINI_MODEL"] = "gemini-3.5-flash-lite"
 
     with patch.dict(os.environ, clean_env, clear=True), patch.object(
         llm, "_sync_streamlit_secrets"
@@ -176,7 +176,7 @@ def test_llm_settings_autodetects_gemini_and_reads_secrets() -> None:
         provider, key, model = llm.settings()
         assert provider == "gemini"
         assert key == "test-gemini-key"
-        assert model == "gemini-2.5-flash"
+        assert model == "gemini-3.5-flash-lite"
 
     # Also test Streamlit secrets fallback when os.environ has no keys.
     secret_env = {k: v for k, v in clean_env.items() if k not in {"GEMINI_API_KEY", "GEMINI_MODEL"}}
@@ -187,5 +187,5 @@ def test_llm_settings_autodetects_gemini_and_reads_secrets() -> None:
         provider, key, model = llm.settings()
         assert provider == "gemini"
         assert key == "secret-gemini-key"
-        assert model == "gemini-2.5-flash"
+        assert model == "gemini-3.5-flash-lite"
 
