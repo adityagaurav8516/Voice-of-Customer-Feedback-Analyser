@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+import sqlite3
+from collections.abc import Iterable, Mapping, MutableMapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -49,13 +50,24 @@ def normalize_feedback_df(df: pd.DataFrame) -> pd.DataFrame:
             normalized[col] = default_val
 
     normalized["feedback_id"] = normalized["feedback_id"].fillna("").astype(str).str.strip()
-    normalized["city"] = normalized["city"].fillna("Unknown").astype(str).str.strip()
-    normalized["channel"] = normalized["channel"].fillna("Unknown").astype(str).str.strip()
+    normalized["city"] = (
+        normalized["city"].fillna("").astype(str).str.strip().replace("", "Unknown")
+    )
+    normalized["channel"] = (
+        normalized["channel"].fillna("").astype(str).str.strip().replace("", "Unknown")
+    )
     normalized["comment"] = normalized["comment"].fillna("").astype(str).str.strip()
     normalized["sentiment"] = (
-        normalized["sentiment"].fillna("Neutral").astype(str).str.strip().str.title()
+        normalized["sentiment"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .replace("", "Neutral")
+        .str.title()
     )
-    normalized["theme"] = normalized["theme"].fillna("Other").astype(str).str.strip()
+    normalized["theme"] = (
+        normalized["theme"].fillna("").astype(str).str.strip().replace("", "Other")
+    )
     normalized["rating"] = pd.to_numeric(normalized["rating"], errors="coerce")
     normalized["date"] = pd.to_datetime(normalized["date"], errors="coerce")
     normalized["has_comment"] = normalized["comment"].str.len() > 0
@@ -230,9 +242,10 @@ def filter_comments(
     if date_range is not None:
         start_dt, end_dt = date_range
         if start_dt is not None:
-            work = work[work["date"] >= pd.Timestamp(start_dt)]
+            work = work[work["date"] >= pd.Timestamp(start_dt).normalize()]
         if end_dt is not None:
-            work = work[work["date"] <= pd.Timestamp(end_dt)]
+            end_exclusive = pd.Timestamp(end_dt).normalize() + pd.Timedelta(days=1)
+            work = work[work["date"] < end_exclusive]
 
     if exclude_empty_comments:
         work = work[work["has_comment"]]
@@ -284,7 +297,7 @@ def load_exploration_dataset(
                     if isinstance(stored, pd.DataFrame) and not stored.empty:
                         has_labels = {"sentiment", "theme"}.issubset(stored.columns)
                         return detect_mismatches(stored), "SQLite Storage", has_labels
-        except Exception:
+        except (ImportError, NotImplementedError, FileNotFoundError, OSError, sqlite3.Error):
             if source == "storage":
                 raise
 
@@ -319,5 +332,59 @@ def resolve_exploration_dataset(
             return detect_mismatches(session_df), "Session State", has_labels
 
     return load_exploration_dataset(source, root_dir=root_dir)
+
+
+def sync_multiselect_state(
+    state: MutableMapping[str, Any],
+    key: str,
+    options: list[Any],
+    *,
+    override: Iterable[Any] | None = None,
+) -> None:
+    """Keep multiselect session-state values valid across drill-downs and source switches."""
+    option_set = set(options)
+    if override is not None:
+        state[key] = [val for val in override if val in option_set]
+        return
+    if key not in state:
+        state[key] = list(options)
+        return
+    state[key] = [val for val in state[key] if val in option_set]
+
+
+def sync_bounded_int_state(
+    state: MutableMapping[str, Any],
+    key: str,
+    *,
+    min_value: int,
+    max_value: int,
+    default: int,
+) -> None:
+    """Clamp integer widget session state inside [min_value, max_value]."""
+    current = state.get(key, default)
+    try:
+        val = int(current)
+    except (TypeError, ValueError):
+        val = default
+    state[key] = min(max(val, min_value), max_value)
+
+
+def sync_date_range_state(
+    state: MutableMapping[str, Any],
+    key: str,
+    min_dt: date,
+    max_dt: date,
+) -> None:
+    """Keep date_input session state bounded within [min_dt, max_dt]."""
+    current = state.get(key)
+    if not isinstance(current, (tuple, list)) or len(current) != 2:
+        state[key] = (min_dt, max_dt)
+        return
+    start_dt, end_dt = current
+    clamped_start = min(max(start_dt, min_dt), max_dt)
+    clamped_end = max(min(end_dt, max_dt), clamped_start)
+    state[key] = (clamped_start, clamped_end)
+
+
 
 

@@ -18,6 +18,13 @@ TARGET_THEME_ACCURACY = 0.80
 TARGET_VALID_STRUCTURED_RATE = 1.00
 
 
+def _parse_bool_series(series: pd.Series) -> pd.Series:
+    """Convert bool or string boolean columns safely without treating 'False' as True."""
+    if pd.api.types.is_bool_dtype(series):
+        return series.fillna(False).astype(bool)
+    return series.fillna("").astype(str).str.strip().str.lower().isin({"true", "1", "yes"})
+
+
 def evaluate_predictions(
     labelled_df: pd.DataFrame,
     predictions_df: pd.DataFrame,
@@ -25,6 +32,17 @@ def evaluate_predictions(
     themes_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Compute evaluation metrics by aligning predictions with labelled ground truth."""
+    required_pred_cols = {"feedback_id", "sentiment", "theme"}
+    missing_cols = required_pred_cols - set(predictions_df.columns)
+    if missing_cols:
+        raise ValueError(f"predictions_df missing required columns: {sorted(missing_cols)}")
+
+    if predictions_df["feedback_id"].duplicated().any():
+        dupes = predictions_df.loc[
+            predictions_df["feedback_id"].duplicated(), "feedback_id"
+        ].tolist()
+        raise ValueError(f"predictions_df contains duplicate feedback_id values: {dupes[:5]}")
+
     allowed_themes = set(get_theme_names(themes_path or DEFAULT_THEMES_PATH))
     allowed_sentiments = set(ALLOWED_SENTIMENTS)
 
@@ -33,6 +51,23 @@ def evaluate_predictions(
         on="feedback_id",
         how="left",
     )
+    if merged.empty:
+        return {
+            "total_rows": 0,
+            "sentiment_macro_f1": 0.0,
+            "theme_accuracy": 0.0,
+            "valid_structured_rate": 0.0,
+            "hinglish_rows": 0,
+            "hinglish_sentiment_macro_f1": None,
+            "hinglish_theme_accuracy": None,
+            "mismatch_detection_accuracy": 0.0,
+            "targets_met": {
+                "sentiment_macro_f1": False,
+                "theme_accuracy": False,
+                "valid_structured_rate": False,
+            },
+        }
+
     merged["sentiment"] = merged["sentiment"].fillna("").astype(str).str.strip()
     merged["theme"] = merged["theme"].fillna("").astype(str).str.strip()
 
@@ -72,7 +107,7 @@ def evaluate_predictions(
         )
 
     mismatch_checked = detect_mismatches(merged)
-    expected_mismatch = merged["is_mismatch"].astype(bool).reset_index(drop=True)
+    expected_mismatch = _parse_bool_series(merged["is_mismatch"]).reset_index(drop=True)
     predicted_mismatch = mismatch_checked["is_mismatch"].astype(bool).reset_index(drop=True)
     mismatch_acc = float(accuracy_score(expected_mismatch, predicted_mismatch))
 

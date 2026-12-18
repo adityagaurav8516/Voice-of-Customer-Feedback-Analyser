@@ -11,6 +11,9 @@ from voc.explore import (
     get_mismatch_summary,
     paginate_dataframe,
     resolve_exploration_dataset,
+    sync_bounded_int_state,
+    sync_date_range_state,
+    sync_multiselect_state,
 )
 
 st.set_page_config(page_title="Comment Explorer — QuickBite VoC", page_icon="🔎", layout="wide")
@@ -44,9 +47,7 @@ if not is_classified:
 
 drilldown_theme = st.session_state.pop("explorer_theme", None)
 all_themes = sorted(df["theme"].unique().tolist())
-default_themes = (
-    [drilldown_theme] if drilldown_theme and drilldown_theme in all_themes else all_themes
-)
+theme_override = [drilldown_theme] if drilldown_theme and drilldown_theme in all_themes else None
 
 with st.sidebar:
     st.subheader("Explorer Filters")
@@ -56,33 +57,30 @@ with st.sidebar:
 
     cities = sorted(df["city"].unique().tolist())
     channels = sorted(df["channel"].unique().tolist())
-    selected_cities = st.multiselect("City", options=cities, default=cities, key="exp_cities")
-    selected_channels = st.multiselect(
-        "Channel", options=channels, default=channels, key="exp_channels"
-    )
-    selected_themes = st.multiselect(
-        "Theme", options=all_themes, default=default_themes, key="exp_themes"
-    )
+    sentiment_options = list(ALLOWED_SENTIMENTS)
+    rating_options = [1, 2, 3, 4, 5]
+
+    sync_multiselect_state(st.session_state, "exp_cities", cities)
+    sync_multiselect_state(st.session_state, "exp_channels", channels)
+    sync_multiselect_state(st.session_state, "exp_themes", all_themes, override=theme_override)
+    sync_multiselect_state(st.session_state, "exp_sentiments", sentiment_options)
+    sync_multiselect_state(st.session_state, "exp_ratings", rating_options)
+
+    selected_cities = st.multiselect("City", options=cities, key="exp_cities")
+    selected_channels = st.multiselect("Channel", options=channels, key="exp_channels")
+    selected_themes = st.multiselect("Theme", options=all_themes, key="exp_themes")
     selected_sentiments = st.multiselect(
-        "Sentiment",
-        options=list(ALLOWED_SENTIMENTS),
-        default=list(ALLOWED_SENTIMENTS),
-        key="exp_sentiments",
+        "Sentiment", options=sentiment_options, key="exp_sentiments"
     )
-    selected_ratings = st.multiselect(
-        "Star Rating",
-        options=[1, 2, 3, 4, 5],
-        default=[1, 2, 3, 4, 5],
-        key="exp_ratings",
-    )
+    selected_ratings = st.multiselect("Star Rating", options=rating_options, key="exp_ratings")
 
     valid_dates = df["date"].dropna()
     date_range = None
     if not valid_dates.empty:
         min_dt, max_dt = valid_dates.min().date(), valid_dates.max().date()
+        sync_date_range_state(st.session_state, "exp_date_range", min_dt, max_dt)
         picked = st.date_input(
             "Date Range",
-            value=(min_dt, max_dt),
             min_value=min_dt,
             max_value=max_dt,
             key="exp_date_range",
@@ -96,7 +94,7 @@ filtered = filter_comments(
     channels=selected_channels,
     sentiments=selected_sentiments,
     themes=selected_themes,
-    ratings=selected_ratings,
+    ratings=None if len(selected_ratings) == len(rating_options) else selected_ratings,
     date_range=date_range,
     search_query=search_query,
     mismatches_only=mismatches_only,
@@ -134,9 +132,10 @@ if filtered.empty:
     st.stop()
 
 ctrl1, ctrl2 = st.columns([1, 3])
-page_size = ctrl1.selectbox("Rows per page", options=[10, 20, 50, 100], index=1)
+page_size = ctrl1.selectbox("Rows per page", options=[10, 20, 50, 100], index=1, key="exp_page_size")
 total_pages = max(1, (len(filtered) + page_size - 1) // page_size)
-page = ctrl2.number_input("Page", min_value=1, max_value=total_pages, value=1, step=1)
+sync_bounded_int_state(st.session_state, "exp_page", min_value=1, max_value=total_pages, default=1)
+page = ctrl2.number_input("Page", min_value=1, max_value=total_pages, step=1, key="exp_page")
 
 page_df, total_pages, total_rows = paginate_dataframe(filtered, page=int(page), page_size=page_size)
 st.caption(f"Showing page {page} of {total_pages} ({total_rows} total matching rows)")

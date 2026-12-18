@@ -13,6 +13,8 @@ from voc.explore import (
     get_theme_samples,
     resolve_exploration_dataset,
     summarize_themes,
+    sync_date_range_state,
+    sync_multiselect_state,
 )
 
 st.set_page_config(page_title="Themes — QuickBite VoC", page_icon="🏷️", layout="wide")
@@ -46,15 +48,16 @@ with st.sidebar:
     st.subheader("Filters")
     cities = sorted(df["city"].unique().tolist())
     channels = sorted(df["channel"].unique().tolist())
-    selected_cities = st.multiselect("City", options=cities, default=cities, key="themes_cities")
-    selected_channels = st.multiselect(
-        "Channel", options=channels, default=channels, key="themes_channels"
-    )
+    sentiment_options = list(ALLOWED_SENTIMENTS)
+
+    sync_multiselect_state(st.session_state, "themes_cities", cities)
+    sync_multiselect_state(st.session_state, "themes_channels", channels)
+    sync_multiselect_state(st.session_state, "themes_sentiments", sentiment_options)
+
+    selected_cities = st.multiselect("City", options=cities, key="themes_cities")
+    selected_channels = st.multiselect("Channel", options=channels, key="themes_channels")
     selected_sentiments = st.multiselect(
-        "Sentiment",
-        options=list(ALLOWED_SENTIMENTS),
-        default=list(ALLOWED_SENTIMENTS),
-        key="themes_sentiments",
+        "Sentiment", options=sentiment_options, key="themes_sentiments"
     )
     exclude_empty = st.checkbox("Hide empty comments", value=False, key="themes_hide_empty")
 
@@ -62,7 +65,10 @@ with st.sidebar:
     date_range = None
     if not valid_dates.empty:
         min_dt, max_dt = valid_dates.min().date(), valid_dates.max().date()
-        picked = st.date_input("Date Range", value=(min_dt, max_dt), min_value=min_dt, max_value=max_dt)
+        sync_date_range_state(st.session_state, "themes_date_range", min_dt, max_dt)
+        picked = st.date_input(
+            "Date Range", min_value=min_dt, max_value=max_dt, key="themes_date_range"
+        )
         if isinstance(picked, tuple) and len(picked) == 2:
             date_range = picked
 
