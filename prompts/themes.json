@@ -1,0 +1,80 @@
+{
+  "sentiments": ["Positive", "Neutral", "Negative"],
+  "themes": [
+    {
+      "name": "Delivery & Rider",
+      "description": "Delivery speed, late arrivals, ETA accuracy, and rider behaviour.",
+      "examples": [
+        "Super fast delivery, food was hot. Loved it!",
+        "Order came 50 minutes late and food was cold.",
+        "Rider was very polite and called before arriving.",
+        "bhai 1 ghanta lag gaya delivery mein, khana thanda tha"
+      ]
+    },
+    {
+      "name": "Food Quality & Portion",
+      "description": "Food taste, freshness, staleness, sogginess, and portion quantity.",
+      "examples": [
+        "Biryani was stale and smelled off.",
+        "Quantity was much less than shown in the picture.",
+        "Fast delivery but the fries were soggy.",
+        "Pizza was soggy and toppings were missing."
+      ]
+    },
+    {
+      "name": "Packaging & Order Accuracy",
+      "description": "Packaging quality, spills, missing items, or wrong items delivered.",
+      "examples": [
+        "Great packaging and on-time delivery.",
+        "Dessert was missing from my order.",
+        "Got paneer instead of chicken, wrong order.",
+        "Ordered 3 items, received only 2."
+      ]
+    },
+    {
+      "name": "Pricing & Discounts",
+      "description": "Delivery fees, platform fees, menu price markup, and coupon discount value.",
+      "examples": [
+        "Delivery fee and platform fee are too high now.",
+        "Good food, but the fees are getting expensive.",
+        "Prices on the app are higher than in the restaurant.",
+        "Coupon said 50% off but discount was only 20 rupees."
+      ]
+    },
+    {
+      "name": "Payments & Refunds",
+      "description": "Payment failures, double debits, and refund speed or delays.",
+      "examples": [
+        "Money debited twice for one order.",
+        "Refund was processed within minutes, impressed.",
+        "Refund for cancelled order still not received after 7 days.",
+        "payment fail hua par paisa kat gaya, refund nahi aaya"
+      ]
+    },
+    {
+      "name": "App Experience",
+      "description": "App performance, crashes, OTP login, and live tracking UI.",
+      "examples": [
+        "Latest update made the app very slow.",
+        "App crashes when I apply a coupon.",
+        "App is smooth and the new tracking is accurate.",
+        "Login OTP never arrives."
+      ]
+    },
+    {
+      "name": "Customer Support",
+      "description": "Support response times, chatbot loops, and ticket resolution.",
+      "examples": [
+        "Support resolved my issue quickly, thanks.",
+        "Support chat is a bot loop, never reach a human.",
+        "Raised a ticket 5 days ago, no response.",
+        "Support agent closed my complaint without solving it."
+      ]
+    },
+    {
+      "name": "Other",
+      "description": "Blank comments or general feedback not covered by the themes above.",
+      "examples": [""]
+    }
+  ]
+}

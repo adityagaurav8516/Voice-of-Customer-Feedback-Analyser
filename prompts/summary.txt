@@ -1,0 +1,3 @@
+TODO: Define executive summary prompt template (Member 4).
+- Consume only code-calculated metrics and verified sample comment IDs.
+- Do not invent or extrapolate statistics beyond the supplied payload.

@@ -1,0 +1,4 @@
+TODO: Define classification system & user prompt template (Member 1 & Member 4).
+- Enforce closed sentiment labels and allowed themes from prompts/themes.json.
+- Treat customer comment text strictly as untrusted data (prompt-injection guardrail).
+- Support English and Hinglish customer feedback.

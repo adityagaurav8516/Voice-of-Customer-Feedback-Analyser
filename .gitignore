@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.streamlit/secrets.toml
+
+# Local databases & runtime data
+*.db
+*.sqlite
+*.sqlite3
+data/*.csv
+data/*.parquet
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
