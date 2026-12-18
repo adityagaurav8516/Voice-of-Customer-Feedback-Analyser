@@ -10,7 +10,13 @@ from typing import Any
 import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
-from voc.explore import ALLOWED_SENTIMENTS, DEFAULT_THEMES_PATH, detect_mismatches, get_theme_names
+from voc.explore import (
+    ALLOWED_SENTIMENTS,
+    DEFAULT_THEMES_PATH,
+    SENTIMENT_ALIASES,
+    detect_mismatches,
+    get_theme_names,
+)
 
 DEFAULT_LABELLED_PATH = Path(__file__).resolve().parent / "labelled.csv"
 TARGET_SENTIMENT_MACRO_F1 = 0.80
@@ -68,7 +74,13 @@ def evaluate_predictions(
             },
         }
 
-    merged["sentiment"] = merged["sentiment"].fillna("").astype(str).str.strip()
+    merged["sentiment"] = (
+        merged["sentiment"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .map(lambda val: SENTIMENT_ALIASES.get(val.lower(), val))
+    )
     merged["theme"] = merged["theme"].fillna("").astype(str).str.strip()
 
     valid_sentiment = merged["sentiment"].isin(allowed_sentiments)
@@ -144,6 +156,31 @@ def _run_classifier_if_available(labelled_df: pd.DataFrame) -> pd.DataFrame:
         fn = getattr(classify, fn_name, None)
         if callable(fn):
             return fn(labelled_df.copy())
+
+    classify_batch_fn = getattr(classify, "classify_batch", None)
+    if callable(classify_batch_fn):
+        from voc.llm import call_llm  # noqa: PLC0415
+
+        batch_size = getattr(classify, "DEFAULT_BATCH_SIZE", 15)
+        non_empty = labelled_df[labelled_df["comment"].astype(str).str.strip() != ""]
+        pending = [
+            (str(row["feedback_id"]), str(row["comment"]))
+            for _, row in non_empty.iterrows()
+        ]
+        pred_map: dict[str, tuple[str, str]] = {}
+        for i in range(0, len(pending), batch_size):
+            batch = pending[i : i + batch_size]
+            for fid, _, sentiment, theme in classify_batch_fn(call_llm, batch):
+                pred_map[fid] = (sentiment, theme)
+
+        out = labelled_df[["feedback_id", "rating", "comment"]].copy()
+        out["sentiment"] = out["feedback_id"].map(
+            lambda fid: pred_map.get(str(fid), ("Neutral", "Other"))[0]
+        )
+        out["theme"] = out["feedback_id"].map(
+            lambda fid: pred_map.get(str(fid), ("Neutral", "Other"))[1]
+        )
+        return out
 
     raise NotImplementedError(
         "Member 1 classifier not implemented yet in voc/classify.py. "

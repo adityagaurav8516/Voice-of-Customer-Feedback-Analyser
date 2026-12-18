@@ -152,18 +152,27 @@ def get_analysed_df(conn=None):
              is_empty, sentiment, theme, is_analysed, is_mismatch
     sentiment/theme are None for empty or not-yet-analysed comments.
     """
+    own_conn = conn is None
     conn = conn or get_conn()
-    df = pd.read_sql_query(
-        """SELECT f.feedback_id, f.date, f.city, f.channel, f.rating, f.comment,
-                  a.sentiment, a.theme
-           FROM feedback f
-           LEFT JOIN analysis_cache a ON a.comment_hash = f.comment_hash
-           ORDER BY f.date, f.feedback_id""",
-        conn,
-    )
+    try:
+        df = pd.read_sql_query(
+            """SELECT f.feedback_id, f.date, f.city, f.channel, f.rating, f.comment,
+                      a.sentiment, a.theme
+               FROM feedback f
+               LEFT JOIN analysis_cache a ON a.comment_hash = f.comment_hash
+               ORDER BY f.date, f.feedback_id""",
+            conn,
+        )
+    finally:
+        if own_conn:
+            conn.close()
+
     df["month"] = df["date"].str[:7]  # "2026-09"
     df["is_empty"] = df["comment"].str.strip() == ""
     df["is_analysed"] = df["sentiment"].notna()
-    # Mismatch: a 4-5 star rating with a negative comment
-    df["is_mismatch"] = (df["rating"] >= 4) & (df["sentiment"] == "negative")
+    norm_sentiment = df["sentiment"].fillna("").astype(str).str.strip().str.lower()
+    df["is_mismatch"] = (~df["is_empty"]) & (
+        ((df["rating"] >= 4) & (norm_sentiment == "negative"))
+        | ((df["rating"] <= 2) & (norm_sentiment == "positive"))
+    )
     return df

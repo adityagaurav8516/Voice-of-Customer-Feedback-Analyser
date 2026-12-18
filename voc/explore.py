@@ -12,6 +12,12 @@ from typing import Any
 import pandas as pd
 
 ALLOWED_SENTIMENTS: tuple[str, ...] = ("Positive", "Neutral", "Negative")
+SENTIMENT_ALIASES: dict[str, str] = {
+    "positive": "Positive",
+    "neutral": "Neutral",
+    "mixed": "Neutral",
+    "negative": "Negative",
+}
 DEFAULT_THEMES_PATH = Path(__file__).resolve().parent.parent / "prompts" / "themes.json"
 
 MISMATCH_HIGH_RATING_NEG = "High Rating / Negative Sentiment"
@@ -57,13 +63,9 @@ def normalize_feedback_df(df: pd.DataFrame) -> pd.DataFrame:
         normalized["channel"].fillna("").astype(str).str.strip().replace("", "Unknown")
     )
     normalized["comment"] = normalized["comment"].fillna("").astype(str).str.strip()
-    normalized["sentiment"] = (
-        normalized["sentiment"]
-        .fillna("")
-        .astype(str)
-        .str.strip()
-        .replace("", "Neutral")
-        .str.title()
+    raw_sentiment = normalized["sentiment"].fillna("").astype(str).str.strip()
+    normalized["sentiment"] = raw_sentiment.map(
+        lambda val: SENTIMENT_ALIASES.get(val.lower(), val.title() if val else "Neutral")
     )
     normalized["theme"] = (
         normalized["theme"].fillna("").astype(str).str.strip().replace("", "Other")
@@ -290,12 +292,23 @@ def load_exploration_dataset(
         try:
             from voc import storage  # noqa: PLC0415
 
-            for fn_name in ("load_feedback", "get_all_feedback", "fetch_feedback", "read_feedback"):
+            for fn_name in (
+                "get_analysed_df",
+                "load_feedback",
+                "get_all_feedback",
+                "fetch_feedback",
+                "read_feedback",
+            ):
                 fn = getattr(storage, fn_name, None)
                 if callable(fn):
                     stored = fn()
                     if isinstance(stored, pd.DataFrame) and not stored.empty:
-                        has_labels = {"sentiment", "theme"}.issubset(stored.columns)
+                        if "is_analysed" in stored.columns:
+                            has_labels = bool(stored["is_analysed"].fillna(False).any())
+                        else:
+                            has_labels = {"sentiment", "theme"}.issubset(stored.columns) and bool(
+                                stored["sentiment"].fillna("").astype(str).str.strip().ne("").any()
+                            )
                         return detect_mismatches(stored), "SQLite Storage", has_labels
         except (ImportError, NotImplementedError, FileNotFoundError, OSError, sqlite3.Error):
             if source == "storage":

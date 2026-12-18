@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from voc import storage
 from voc.filters import apply_filters, render_filters
 from voc.metrics import counts_by, monthly_trend, rating_distribution, sentiment_split
 
@@ -27,12 +28,16 @@ def _plot_bar(
 
 st.title("Insights Dashboard")
 
-# TODO: replace with Member 1's load function from voc/storage.py
-data_path = Path(__file__).resolve().parent.parent / "customer_feedback.csv"
-df = pd.read_csv(data_path)
-for col in ("sentiment", "theme"):
-    if col not in df.columns:
-        df[col] = ""
+df = storage.get_analysed_df()
+if df.empty:
+    data_path = Path(__file__).resolve().parent.parent / "customer_feedback.csv"
+    df = pd.read_csv(data_path)
+    for col in ("sentiment", "theme"):
+        if col not in df.columns:
+            df[col] = ""
+    st.sidebar.caption("Source: `customer_feedback.csv` (upload via Upload & Analyse for SQLite)")
+else:
+    st.sidebar.caption(f"Source: `SQLite ({len(df)} rows)`")
 
 # Render shared sidebar filters and filter the dataset.
 filters = render_filters(df)

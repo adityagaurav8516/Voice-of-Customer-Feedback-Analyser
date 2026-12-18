@@ -1,3 +1,5 @@
+"""Grounded executive summary generation and report export (Member 4)."""
+
 import json
 import re
 import pandas as pd
@@ -13,7 +15,9 @@ def metrics(frame):
         raise ValueError('No comments in this selection.')
     if df.feedback_id.isna().any() or df.feedback_id.duplicated().any():
         raise ValueError('Check for missing or duplicate feedback IDs.')
-    df.sentiment = df.sentiment.fillna('').astype(str).str.strip().str.lower()
+    df.sentiment = (
+        df.sentiment.fillna('').astype(str).str.strip().str.lower().replace({'neutral': 'mixed'})
+    )
     df.theme = df.theme.fillna('').astype(str).str.strip()
     labels = ['positive','negative','mixed']
     if not df.sentiment.isin(labels).all() or df.theme.eq('').any():
@@ -63,7 +67,10 @@ def generate(m):
     if not m['issues']:
         raise ValueError('No negative comments.')
     try:
-        answer = json.loads(ask(m))
+        raw = (ask(m) or '').strip()
+        if raw.startswith('```'):
+            raw = raw.strip('`').removeprefix('json').strip()
+        answer = json.loads(raw)
     except (TypeError,json.JSONDecodeError):
         raise ValueError('Invalid model JSON. Retry generation.') from None
     return report(m,answer)
