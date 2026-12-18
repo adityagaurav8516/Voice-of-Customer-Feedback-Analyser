@@ -169,6 +169,11 @@ def main() -> None:
         action="store_true",
         help="Verify eval pipeline and mismatch detector using ground-truth labels.",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with code 1 if any acceptance target is not met.",
+    )
     args = parser.parse_args()
 
     labelled_df = load_labelled_dataset(args.labelled)
@@ -184,6 +189,8 @@ def main() -> None:
 
     report = evaluate_predictions(labelled_df, pred_df)
     print(json.dumps(report, indent=2))
+    if args.strict and not all(report["targets_met"].values()):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

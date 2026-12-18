@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pandas as pd
 import streamlit as st
 
 from voc.explore import (
@@ -159,6 +158,28 @@ st.dataframe(
             "comment",
         ]
     ],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
+)
+
+export_df = filtered[
+    [
+        "feedback_id",
+        "date",
+        "city",
+        "channel",
+        "rating",
+        "sentiment",
+        "theme",
+        "is_mismatch",
+        "mismatch_type",
+        "comment",
+    ]
+].copy()
+export_df["date"] = export_df["date"].dt.strftime("%Y-%m-%d").fillna("")
+st.download_button(
+    "Download Filtered Reviews (CSV)",
+    data=export_df.to_csv(index=False).encode("utf-8"),
+    file_name="filtered_feedback.csv",
+    mime="text/csv",
 )

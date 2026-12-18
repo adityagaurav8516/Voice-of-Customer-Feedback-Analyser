@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pandas as pd
 import plotly.express as px
 import streamlit as st
 
@@ -136,7 +135,7 @@ with chart_left:
         category_orders={"theme": theme_summary["theme"].tolist()},
     )
     fig_stack.update_layout(yaxis_title="", xaxis_title="Reviews", legend_title="Sentiment")
-    st.plotly_chart(fig_stack, use_container_width=True)
+    st.plotly_chart(fig_stack, width="stretch")
 
 with chart_right:
     fig_neg = px.bar(
@@ -151,7 +150,7 @@ with chart_right:
     )
     fig_neg.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
     fig_neg.update_layout(yaxis_title="", xaxis_title="Negative Share (%)", coloraxis_showscale=False)
-    st.plotly_chart(fig_neg, use_container_width=True)
+    st.plotly_chart(fig_neg, width="stretch")
 
 st.subheader("Theme Breakdown")
 st.dataframe(
@@ -168,7 +167,7 @@ st.dataframe(
             "mismatch_count": "Mismatches",
         }
     ),
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )
 
@@ -204,7 +203,7 @@ else:
                 "comment",
             ]
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
